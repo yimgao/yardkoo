@@ -4,6 +4,8 @@ import threading
 import time
 from unittest.mock import patch
 
+from django.conf import settings
+from django.core.cache import cache
 from django.db import OperationalError, close_old_connections, connection
 from django.middleware.csrf import get_token
 from django.test import Client, RequestFactory, TestCase, TransactionTestCase, override_settings
@@ -346,3 +348,57 @@ class ConcurrentPublishTests(TransactionTestCase):
         self.assertEqual(Shift.objects.count(), 1)
         self.assertEqual(Audit.objects.filter(action="publish", result="published").count(), 1)
         self.assertEqual(Schedule.objects.get().status, "published")
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class LoginThrottleTests(TestCase):
+    """Ten failed sign-ins for one username and address lock the account out
+    for the window — even a correct password is refused until it expires."""
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.password = "test-only-password"
+        self.user = Account.objects.create_user("throttle-target", password=self.password, role="Employee")
+
+    def post(self, password):
+        return self.client.post("/login/", {"username": "throttle-target", "password": password})
+
+    def test_ten_failures_then_lockout_even_with_the_correct_password(self):
+        for attempt in range(settings.LOGIN_FAILURE_LIMIT):
+            response = self.post("wrong")
+            self.assertEqual(response.status_code, 200, attempt)  # normal error page
+            self.assertIn(b"Sign-in failed", response.content)
+        locked = self.post(self.password)  # correct password, still refused
+        self.assertEqual(locked.status_code, 429)
+        self.assertIn(b"Too many attempts", locked.content)
+        self.assertFalse(Audit.objects.filter(action="login").exists())  # no noisy logging added
+
+    def test_window_expiry_restores_sign_in(self):
+        for _ in range(settings.LOGIN_FAILURE_LIMIT):
+            self.post("wrong")
+        self.assertEqual(self.post(self.password).status_code, 429)
+        cache.clear()  # simulate the 15-minute window expiring
+        response = self.post(self.password)
+        self.assertEqual(response.status_code, 302)
+
+    def test_successful_sign_in_clears_the_failure_counter(self):
+        for _ in range(settings.LOGIN_FAILURE_LIMIT - 1):
+            self.post("wrong")
+        self.assertEqual(self.post(self.password).status_code, 302)
+        self.client.logout()  # exercise the anonymous flow again
+        # The counter restarted: nine fresh failures still leave a working login.
+        for _ in range(settings.LOGIN_FAILURE_LIMIT - 1):
+            self.assertEqual(self.post("wrong").status_code, 200)
+        self.assertEqual(self.post(self.password).status_code, 302)
+        self.client.logout()
+        for _ in range(settings.LOGIN_FAILURE_LIMIT):
+            self.post("wrong")
+        self.assertEqual(self.post(self.password).status_code, 429)
+
+    def test_other_users_and_addresses_are_unaffected(self):
+        for _ in range(settings.LOGIN_FAILURE_LIMIT):
+            self.post("wrong")
+        other = Account.objects.create_user("throttle-other", password=self.password, role="Employee")
+        response = self.client.post("/login/", {"username": "throttle-other", "password": self.password})
+        self.assertEqual(response.status_code, 302)

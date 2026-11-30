@@ -1,3 +1,6 @@
+import os
+
+from django.conf import settings
 from django.urls import path
 from django.contrib.staticfiles.views import serve
 from schedule import views
@@ -37,6 +40,8 @@ urlpatterns = [
     path("api/sidework/reassign", views.sidework_reassign_api),
     path("api/sidework/photo", views.sidework_photo_upload),
     path("api/sidework/photo/<int:pk>", views.sidework_photo),
-    # Explicit local-development static serving even with DEBUG disabled.
-    path("static/<path:path>", serve, {"insecure": True}),
+    # Local development only: Django must not serve static files in production.
 ]
+
+if settings.DEBUG or os.environ.get("YARDKOO_SERVE_STATIC", "0") == "1":
+    urlpatterns.append(path("static/<path:path>", serve, {"insecure": True}))

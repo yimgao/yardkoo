@@ -81,8 +81,6 @@ def describe(row, names):
     if action == "availability_reset":
         week = obj.rsplit(":", 1)[-1]
         return f"reset {d.get('employee_name') or 'an employee'}'s availability for the week of {_day(week)}"
-        week = obj.rsplit(":", 1)[-1]
-        return f"saved availability for the week of {_day(week)}"
     if action == "shift_type_save":
         return f"set the {d.get('kind', 'shift')} shift to {d.get('start', '?')}–{d.get('end', '?')}"
     if action == "shift_template_save":

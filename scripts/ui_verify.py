@@ -187,11 +187,11 @@ with sync_playwright() as p:
     assert not Shift.objects.filter(schedule__week='2030-01-14').exists()
     record('Invalid time creates no schedule; stale draft publication returns conflict with no partial shifts')
     # Role x language x viewport matrix. All screenshots contain loaded real responses.
-    for role,page in [('manager',m),('employee',a),('owner',o)]:
+    for role,page,username in [('manager',m,'manager'),('employee',a,'alex'),('owner',o,'owner')]:
         for lang in ('en','zh'):
-            page.goto(BASE+'/profile/')
-            page.locator('#language').select_option(lang)
-            page.locator('button[type=submit]').filter(has_text='Save language' if lang=='en' else 'Save language').first.click() if lang=='en' else page.locator('main button[type=submit]').click()
+            # The language form is gone (English-only interface); the stored
+            # preference still drives the html lang attribute for zh profiles.
+            Account.objects.filter(username=f'{username}.demo').update(language=lang)
             page.goto(BASE+'/'); loaded(page); go_week(page)
             assert page.locator('html').get_attribute('lang')==lang
             for device,w,h in [('desktop',1440,1000),('ipad',1180,820),('mobile',390,844)]:

@@ -12,7 +12,8 @@ const startDow=Number(app.dataset.weekStart||0);
 const names=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const dt=s=>new Date(s+'T12:00:00Z');
 const iso=d=>d.toISOString().slice(0,10);
-const todayIso=iso(new Date());
+// The store-local calendar date, not UTC: US evenings must not flip "today".
+const todayIso=(()=>{const n=new Date(),pad=v=>String(v).padStart(2,'0');return `${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`;})();
 const field=input.parentElement, label=field.querySelector('label');
 
 input.style.display='none';

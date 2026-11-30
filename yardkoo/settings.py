@@ -11,7 +11,9 @@ if not os.environ.get("DJANGO_SECRET_KEY") and not key_path.exists():
     except FileExistsError: pass
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or key_path.read_text()
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
+ALLOWED_HOSTS = [host for host in
+                 os.environ.get("YARDKOO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
+                 if host.strip()]
 INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "django.contrib.staticfiles", "schedule"]
 MIDDLEWARE = ["django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware", "django.middleware.common.CommonMiddleware", "django.middleware.csrf.CsrfViewMiddleware", "django.contrib.auth.middleware.AuthenticationMiddleware", "django.middleware.clickjacking.XFrameOptionsMiddleware"]
 ROOT_URLCONF = "yardkoo.urls"
@@ -47,3 +49,16 @@ LOGIN_URL = "/login/"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 X_FRAME_OPTIONS = "DENY"
+# Production HTTPS: set YARDKOO_SECURE_COOKIES=1 when serving behind a TLS
+# terminating proxy. Cookies turn secure-only, plain HTTP redirects to HTTPS,
+# and HSTS is announced for one year.
+if os.environ.get("YARDKOO_SECURE_COOKIES", "0") == "1":
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Login throttle (see views.login_page): counts are per process in the default
+# local-memory cache; point CACHES at a shared backend before multi-worker use.
+LOGIN_FAILURE_WINDOW = 15 * 60
+LOGIN_FAILURE_LIMIT = 10

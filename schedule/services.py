@@ -25,10 +25,12 @@ def validate_rows(rows, week):
     if not isinstance(rows, list) or len(rows) > 500: raise Problem("invalid_rows")
     clean, seen = [], set()
     zone = ZoneInfo(settings.TIME_ZONE)
+    # One query for the whole batch instead of one employee lookup per row.
+    active_ids = set(Account.objects.filter(role="Employee", is_active=True).values_list("id", flat=True)) if rows else set()
     for row in rows:
         if not isinstance(row, dict): raise Problem("invalid_rows")
         employee = row.get("employee")
-        if type(employee) is not int or not Account.objects.filter(pk=employee, role="Employee", is_active=True).exists(): raise Problem("invalid_employee")
+        if type(employee) is not int or employee not in active_ids: raise Problem("invalid_employee")
         try:
             raw = row.get("date")
             if not isinstance(raw, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}",raw): raise ValueError()
@@ -58,7 +60,8 @@ def serialize(s, week):
 @transaction.atomic
 def save(actor, payload):
     week = week_value(payload.get("week")); version = version_value(payload.get("version"))
-    s = Schedule.objects.filter(week=week).first()
+    # Row-level lock: a no-op on SQLite (IMMEDIATE transactions) but real on PostgreSQL.
+    s = Schedule.objects.select_for_update().filter(week=week).first()
     if version != (s.version if s else 0): raise Problem("stale_version",409)
     if s and s.status == "published": raise Problem("published_locked",409)
     rows = validate_rows(payload.get("rows"),week)
@@ -82,7 +85,7 @@ def publish_committed(actor, payload):
     # Catch domain failures inside the transaction so failed attempts are logged.
     try:
         week = week_value(payload.get("week")); version = version_value(payload.get("version"))
-        s = Schedule.objects.filter(week=week).first()
+        s = Schedule.objects.select_for_update().filter(week=week).first()
         if not s or s.version != version: raise Problem("stale_version",409)
         if payload.get("confirmed") is not True: raise Problem("confirmation_required")
         if s.status == "published": return {**serialize(s,week),"result":"already_published"}

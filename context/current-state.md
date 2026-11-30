@@ -25,6 +25,31 @@
 - 未做：员工首次登录后强制改密码（当前没有改密码页面）；重设他人密码；编辑姓名；Owner/Manager 账户的管理。
 - 验证：后端 133 项通过（新增 8 项账户测试）；浏览器流程：经理新增员工 → 新员工登录成功 → 停用后登录被拒绝 → 重新启用恢复。截图已生成，未做人工复核（布局已修正表单对齐）。
 
+## 2026-11-30 · 上线优化清单（P0–P3）
+
+**P0 缺陷与并发加固**
+- 周月历「今天」改用浏览器本地日期（原 UTC 跨天错位）。
+- `purge_photos`：数据库行与审计先提交，磁盘文件改由 `transaction.on_commit` 删除（回滚不再产生孤儿记录）；测试用 `captureOnCommitCallbacks(execute=True)` 驱动。
+- 删除 `activity.py` 不可达死代码（availability_reset 分支 return 后两行残留）。
+- `services.save()` / `publish_committed()` 对 `Schedule` 加 `select_for_update()`（SQLite 下无操作，PostgreSQL 下生效）。
+
+**P1 性能**
+- `sidework.py` 批量序列化：新增 `serialize_assignments()`（提交、审核、照片、参考图、员工各一次查询组装全部任务）与 `_reference_map()`；`templates_data()` 用 `Prefetch` + 一次参考图查询。`assignment_data()` 保留单对象路径、返回结构逐字段不变。新增查询数测试：day/mine/reviews 在数据翻倍后查询数完全不变（ceiling 12/8/7）。
+- `validate_rows()` 员工集合一次查询，替代逐行 `exists()`。
+- 迁移 `0013_audit_shift_indexes`：Audit（at；object,-at；action,at）与 Shift（date；employee,date）索引，两库已应用。
+
+**P2 生产配置（默认本地体验不变）**
+- `ALLOWED_HOSTS` 读 `YARDKOO_ALLOWED_HOSTS`（逗号分隔，默认不变）。
+- `YARDKOO_SECURE_COOKIES=1` 开启 Secure Cookie、HTTPS 重定向、一年 HSTS、代理 SSL 头。
+- Django 托管静态文件仅在 `DEBUG` 或 `YARDKOO_SERVE_STATIC=1` 时挂载；验收服务已按后者启动。
+- 登录限流：同 IP+用户名 15 分钟内失败 10 次 → 429（`login.html` 显示 Too many attempts）；成功登录清零计数；默认本地内存缓存（多进程部署需共享缓存后端）。新增 4 项测试（锁死正确密码、窗口过期恢复、成功清零、他人不受影响）。
+
+**P3 一致性**
+- 文档对齐 Owner Sidework 写权限（README、architecture.md、missing-features 1.4）；代码与测试未动。
+- Profile 移除语言切换表单（纯英文界面），`profile` 视图改为只读 GET；`ui_verify` 语言矩阵改经 ORM 设置账户语言，`ux_ui_verify` 设置项检查保留头像菜单/Esc 焦点。
+
+验证：后端 168 项通过（+1 查询数、+4 限流）；浏览器 login 11/5、ui 16/33、ux 17/8、availability 14/15、sidework 13/9、prescreen on 11/7、responsive 全过；`makemigrations --check` 无待生成；`node --check` 通过。
+
 ## 2026-11-30 · Availability 一周一交＋经理 Reset；三端响应式审计
 
 - **政策（负责人 2026-11-30 决定）**：员工每周只能提交一次 Availability；首次保存即锁定（`Availability.locked`，迁移 0012 两库已应用）。员工页面显示「submitted」状态并只读（日期格、编辑区、保存全部禁用，Reload latest 保留）。

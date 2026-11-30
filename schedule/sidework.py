@@ -16,7 +16,7 @@ from PIL import Image
 
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.db.models import Case, ProtectedError, When
+from django.db.models import Case, Prefetch, ProtectedError, When
 
 from .models import (Account, Assignment, AssignmentRun, Audit, DaySections, Photo,
                      Prescreen, Review, Schedule, Shift, SideworkSection, Submission, TaskTemplate)
@@ -97,10 +97,11 @@ def photo_data(photo):
             "url": f"/api/sidework/photo/{photo.pk}", "kind": photo.kind}
 
 
-def reference_photos(ids):
+def reference_photos(ids, found=None):
     if not ids:
         return []
-    found = {p.pk: p for p in Photo.objects.filter(pk__in=ids, kind="reference")}
+    if found is None:
+        found = {p.pk: p for p in Photo.objects.filter(pk__in=ids, kind="reference")}
     return [photo_data(found[i]) for i in ids if i in found]
 
 
@@ -112,15 +113,22 @@ def review_data(review):
             "at": review.created_at.isoformat()}
 
 
-def assignment_data(assignment, history=True):
-    submissions = list(assignment.submissions.order_by("version"))
-    reviews = {r.submission_id: r for r in Review.objects.filter(submission__in=submissions)}
+def _reference_map(assignments_or_tasks):
+    ids = set()
+    for row in assignments_or_tasks:
+        ids.update(row.reference_photo_ids or [])
+    if not ids:
+        return {}
+    return {p.pk: p for p in Photo.objects.filter(pk__in=ids, kind="reference")}
+
+
+def _items_and_status(assignment, submissions, reviews, photos_by_sub, history=True):
+    """Assemble one assignment's submissions and status from preloaded maps."""
     items = []
     for sub in submissions:
-        photos = Photo.objects.filter(submission=sub).order_by("id")
         items.append({"id": sub.pk, "version": sub.version, "note": sub.note,
                       "employee": sub.employee_id, "at": sub.created_at.isoformat(),
-                      "photos": [photo_data(p) for p in photos],
+                      "photos": [photo_data(p) for p in photos_by_sub.get(sub.pk, [])],
                       "review": review_data(reviews.get(sub.pk))})
     latest = submissions[-1] if submissions else None
     if assignment.employee_id is None:
@@ -131,28 +139,71 @@ def assignment_data(assignment, history=True):
         status = "submitted"
     else:
         status = reviews[latest.pk].decision
+    return items if history else items[-1:], status, items[-1] if items else None
+
+
+def assignment_data(assignment, history=True):
+    submissions = list(assignment.submissions.order_by("version"))
+    reviews = {r.submission_id: r for r in Review.objects.filter(submission__in=submissions).select_related("reviewer")}
+    photos_by_sub = {sub.pk: list(Photo.objects.filter(submission=sub).order_by("id"))
+                     for sub in submissions}
+    return _assignment_payload(assignment, submissions, reviews, photos_by_sub,
+                               _reference_map([assignment]), assignment.employee, history)
+
+
+def serialize_assignments(assignments, history=True):
+    """Batch serializer: a constant number of queries regardless of row count.
+
+    Loads submissions, reviews, photos, reference images and employees once,
+    then assembles every assignment from in-memory maps.
+    """
+    assignments = list(assignments)
+    if not assignments:
+        return []
+    submissions = list(Submission.objects.filter(assignment_id__in=[a.pk for a in assignments]).order_by("version"))
+    by_assignment = {}
+    for sub in submissions:
+        by_assignment.setdefault(sub.assignment_id, []).append(sub)
+    reviews = {r.submission_id: r for r in
+               Review.objects.filter(submission_id__in=[s.pk for s in submissions]).select_related("reviewer")}
+    photos_by_sub = {}
+    for photo in Photo.objects.filter(submission_id__in=[s.pk for s in submissions]).order_by("id"):
+        photos_by_sub.setdefault(photo.submission_id, []).append(photo)
+    employees = {e.pk: e for e in Account.objects.filter(
+        pk__in=[a.employee_id for a in assignments if a.employee_id])}
+    refs = _reference_map(assignments)
+    return [_assignment_payload(a, by_assignment.get(a.pk, []), reviews, photos_by_sub,
+                                refs, employees.get(a.employee_id), history)
+            for a in assignments]
+
+
+def _assignment_payload(assignment, submissions, reviews, photos_by_sub, refs, employee, history=True):
+    items, status, latest_item = _items_and_status(assignment, submissions, reviews, photos_by_sub, history)
     return {
         "id": assignment.pk, "date": str(assignment.date), "section_id": assignment.section_id,
         "section": assignment.section_name, "slot": assignment.slot, "title": assignment.title,
         "standard": assignment.standard, "evidence_requirement": assignment.evidence_requirement, "photo_policy": assignment.photo_policy,
-        "reference_photos": reference_photos(assignment.reference_photo_ids),
+        "reference_photos": reference_photos(assignment.reference_photo_ids, found=refs),
         "employee": assignment.employee_id,
-        "employee_name": assignment.employee.get_full_name() or assignment.employee.username if assignment.employee_id else None,
+        "employee_name": employee.get_full_name() or employee.username if employee else None,
         "origin": assignment.origin, "version": assignment.version, "status": status,
-        "submissions": items if history else items[-1:],
-        "latest": items[-1] if items else None,
+        "submissions": items,
+        "latest": latest_item,
     }
 
 
 def templates_data(actor):
     read_actor(actor)
     result = []
-    for section in SideworkSection.objects.order_by("id"):
+    sections = list(SideworkSection.objects.order_by("id").prefetch_related(
+        Prefetch("templates", queryset=TaskTemplate.objects.order_by("id"))))
+    refs = _reference_map([task for section in sections for task in section.templates.all()])
+    for section in sections:
         tasks = []
-        for task in section.templates.order_by("id"):
+        for task in section.templates.all():
             tasks.append({"id": task.pk, "slot": task.slot, "title": task.title,
                           "standard": task.standard, "evidence_requirement": task.evidence_requirement, "photo_policy": task.photo_policy,
-                          "reference_photos": reference_photos(task.reference_photo_ids),
+                          "reference_photos": reference_photos(task.reference_photo_ids, found=refs),
                           "active": task.active, "version": task.version})
         result.append({"id": section.pk, "name": section.name, "active": section.active,
                        "version": section.version, "tasks": tasks})
@@ -168,7 +219,7 @@ def day_data(actor, raw_date):
     schedule = Schedule.objects.filter(week=week, status="published").first()
     run = None
     if schedule:
-        run = AssignmentRun.objects.filter(date=day, schedule=schedule,
+        run = AssignmentRun.objects.select_related("actor").filter(date=day, schedule=schedule,
                                            schedule_version=schedule.version).first()
     assignments = Assignment.objects.filter(date=day).select_related("employee", "section").order_by("section__name", SLOT_RANK, "id")
     return {
@@ -181,7 +232,7 @@ def day_data(actor, raw_date):
                 "actor": run.actor.get_full_name() if run and run.actor else None,
                 "at": run.updated_at.isoformat()} if run else None,
         "needs_assignment": bool(schedule and enabled_ids and (run is None or run.status != "completed")),
-        "assignments": [assignment_data(a) for a in assignments],
+        "assignments": serialize_assignments(assignments),
         "employees": [{"id": e.pk, "name": e.get_full_name() or e.username}
                       for e in Account.objects.filter(role="Employee", is_active=True).order_by("id")],
     }
@@ -202,7 +253,7 @@ def mine_data(actor, raw_date=None):
     if raw_date is not None:
         queryset = queryset.filter(date=date_value(raw_date))
     rows = list(queryset.order_by("-date", SLOT_RANK, "id")[:300])
-    return {"date": raw_date, "assignments": [assignment_data(a, history=False) for a in rows]}
+    return {"date": raw_date, "assignments": serialize_assignments(rows, history=False)}
 
 
 def prescreen_payload(latest, task):
@@ -226,7 +277,7 @@ def reviews_data(actor):
     read_actor(actor)
     ids = list(Assignment.objects.filter(submissions__isnull=False).values_list("id", flat=True).distinct())
     rows = Assignment.objects.filter(pk__in=ids).select_related("employee", "section")
-    data = [assignment_data(a) for a in rows]
+    data = serialize_assignments(rows)
     if actor.role == "Manager":
         # Pre-screen hints are manager-only; employees and owners never receive them.
         latest_ids = [item["latest"]["id"] for item in data if item["latest"]]

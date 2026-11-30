@@ -3,6 +3,7 @@ from functools import wraps
 from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
+from django.core.cache import cache
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import render, redirect
@@ -28,15 +29,39 @@ def api(roles=None, methods=("GET",)):
         return wrapped
     return decorate
 
+# Lightweight login throttle in the default cache: LOGIN_FAILURE_LIMIT failed
+# attempts for one username from one address within LOGIN_FAILURE_WINDOW
+# lock further attempts out for the rest of the window. Counters are
+# per-process until CACHES points at a shared backend (see settings.py).
+def _failure_key(request, username):
+    address = request.META.get("REMOTE_ADDR", "")
+    return f"login-failures:{address}:{(username or '').strip().lower()}"
+
+
+def _too_many_failures(request, username):
+    return (cache.get(_failure_key(request, username), 0) or 0) >= settings.LOGIN_FAILURE_LIMIT
+
+
 @require_http_methods(["GET","POST"])
 def login_page(request):
     def landing(user): return redirect("/overview/" if user.role=="Owner" else "/")
     if request.user.is_authenticated: return landing(request.user)
     error=False
+    throttled=False
     if request.method=="POST":
-        user=authenticate(request, username=request.POST.get("username",""), password=request.POST.get("password",""))
-        if user: login(request,user); return landing(user)
-        error=True
+        username=request.POST.get("username","")
+        if _too_many_failures(request, username):
+            throttled=True
+        else:
+            user=authenticate(request, username=username, password=request.POST.get("password",""))
+            if user:
+                cache.delete(_failure_key(request, username))
+                login(request,user); return landing(user)
+            error=True
+            key=_failure_key(request, username)
+            cache.set(key, (cache.get(key, 0) or 0) + 1, settings.LOGIN_FAILURE_WINDOW)
+    if throttled:
+        return render(request,"login.html",{"error":False,"throttled":True},status=429)
     return render(request,"login.html",{"error":error})
 
 @require_POST
@@ -51,11 +76,8 @@ def home(request):
     return render(request,"schedule.html",{"initial_week":week.isoformat(),"zone":settings.TIME_ZONE,"week_start":settings.WEEK_START,"manager":request.user.role in ("Owner","Manager")})
 
 @login_required
-@require_http_methods(["GET","POST"])
+@require_http_methods(["GET"])
 def profile(request):
-    if request.method=="POST" and request.POST.get("language") in ("en","zh"):
-        request.user.language=request.POST["language"]; request.user.save(update_fields=["language"])
-        return redirect("/profile/")
     return render(request,"profile.html",{"manager":request.user.role in ("Owner","Manager")})
 
 @api(("Manager", "Owner"), methods=("POST",))

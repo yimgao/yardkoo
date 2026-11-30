@@ -591,7 +591,10 @@ class SideworkTests(TestCase):
         old_reference = Photo.objects.create(file=default_storage.save("sidework/reference/old-reference.png", SimpleUploadedFile("old.png", PNG_1PX, content_type="image/png")), kind="reference", content_type="image/png", name="old.png", size=len(PNG_1PX), uploader=self.manager)
         Photo.objects.filter(pk__in=[old_evidence.pk, old_reference.pk]).update(created_at=timezone.now() - timedelta(days=91))
         buffer = _io.StringIO()
-        call_command("purge_photos", stdout=buffer)
+        # Files are deleted on commit only; TestCase wraps everything in a
+        # transaction, so execute the callbacks the production commit would run.
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("purge_photos", stdout=buffer)
         self.assertIn("Purged 1", buffer.getvalue())
         self.assertFalse(Photo.objects.filter(pk=old_evidence.pk).exists())
         self.assertFalse(default_storage.exists(old_evidence.file.name))
@@ -599,3 +602,36 @@ class SideworkTests(TestCase):
         self.assertTrue(Photo.objects.filter(pk=active["id"]).exists())
         self.assertTrue(Audit.objects.filter(action="photo_purge", result="purged").exists())
         default_storage.delete(old_reference.file.name)
+
+    def test_day_mine_reviews_query_counts_stay_constant(self):
+        """Batch serializers: query counts must not grow with data volume."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.setup_day()
+        first = self.assignment_for(self.alex, "opening")
+        self.submit(self.alex, first, photos=[self.upload(self.alex)["id"]])
+        probes = {
+            "day": (lambda: sidework.day_data(self.manager, self.day), 12),
+            "mine": (lambda: sidework.mine_data(self.alex), 8),
+            "reviews": (lambda: sidework.reviews_data(self.manager), 7),
+        }
+        measured = {}
+        for name, (probe, ceiling) in probes.items():
+            with CaptureQueriesContext(connection) as ctx:
+                probe()
+            measured[name] = len(ctx)
+            self.assertLessEqual(measured[name], ceiling, (name, ctx.captured_queries))
+        # Grow the data set: a whole extra section, its assignments, and more
+        # submissions with photos must not move the query counts at all.
+        section_id = self.section("C")
+        for slot in ("opening", "closing"):
+            self.task(section_id, slot, title=f"C {slot}")
+        current = self.get("/api/sidework/day?date=" + self.day).json()
+        self.post("/api/sidework/day-sections", {"date": self.day, "version": current["day_version"],
+                                                 "sections": current["enabled"] + [section_id]})
+        self.post("/api/sidework/assign", {"date": self.day})
+        second = self.assignments().filter(slot="opening").exclude(pk=first.pk).first()
+        self.submit(self.alex, second, photos=[self.upload(self.alex)["id"]])
+        self.assertNumQueries(measured["day"], sidework.day_data, self.manager, self.day)
+        self.assertNumQueries(measured["mine"], sidework.mine_data, self.alex)
+        self.assertNumQueries(measured["reviews"], sidework.reviews_data, self.manager)

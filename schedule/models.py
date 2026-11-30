@@ -27,6 +27,9 @@ class Shift(models.Model):
     end = models.TimeField()
     class Meta:
         constraints = [models.UniqueConstraint(fields=["schedule", "version", "ordinal"], name="unique_published_row")]
+        # Overview hours and the employee shifts API filter on these columns.
+        indexes = [models.Index(fields=["date"]),
+                   models.Index(fields=["employee", "date"])]
 
 class Availability(models.Model):
     employee = models.ForeignKey(Account, on_delete=models.PROTECT)
@@ -90,6 +93,12 @@ class Audit(models.Model):
     result = models.CharField(max_length=40)
     at = models.DateTimeField(auto_now_add=True)
     details = models.JSONField(default=dict)
+
+    class Meta:
+        # Range scans on the Owner activity log and the operations summary.
+        indexes = [models.Index(fields=["at"]),
+                   models.Index(fields=["object", "-at"]),
+                   models.Index(fields=["action", "at"])]
 
 
 class SideworkSection(models.Model):

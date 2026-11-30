@@ -28,14 +28,16 @@ class Command(BaseCommand):
             self.stdout.write("Retention is disabled (days <= 0); nothing purged.")
             return
         cutoff = timezone.now() - timedelta(days=days)
-        removed = 0
+        stale = list(Photo.objects.filter(kind="evidence", created_at__lt=cutoff))
+        paths = [photo.file.name for photo in stale]
         with transaction.atomic():
-            stale = list(Photo.objects.filter(kind="evidence", created_at__lt=cutoff))
+            # Rows and audit commit first; files are only touched after the
+            # commit so a rollback never leaves records pointing at nothing.
             for photo in stale:
-                default_storage.delete(photo.file.name)
                 photo.delete()
-                removed += 1
-            if removed:
+            if stale:
                 Audit.objects.create(actor=None, role="System", action="photo_purge", object="photos",
-                                     result="purged", details={"days": days, "count": removed})
+                                     result="purged", details={"days": days, "count": len(stale)})
+            transaction.on_commit(lambda: [default_storage.delete(name) for name in paths])
+        removed = len(stale)
         self.stdout.write(f"Purged {removed} evidence photo(s) older than {days} day(s).")
