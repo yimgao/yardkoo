@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% load static %}{% block content %}
+<div id="reminders-app">
+<header class="page-heading"><div><p class="eyebrow">In-app reminders from the Owner</p><h1>Reminders</h1><p class="muted">Marking read only means you saw the reminder; the underlying item is resolved by real business actions.</p></div><span id="status" class="badge" aria-live="polite"></span></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<div class="week-toolbar"><div class="actions"><button id="reload">Reload latest</button></div></div>
+<div id="reminder-list" class="reminder-list" aria-busy="true"></div>
+</div>
+<script src="{% static 'reminders.js' %}" defer></script>
+{% endblock %}

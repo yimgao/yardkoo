@@ -1,0 +1,21 @@
+{% extends 'base.html' %}{% load static %}{% block content %}
+<div id="accounts-app" data-role="{{ user.role }}">
+<header class="page-heading"><div><p class="eyebrow">Sign-in accounts</p><h1>Accounts</h1><p class="muted">{% if user.role == 'Owner' %}Add managers and employees, edit their details and reset passwords. Owners manage every account; managers manage employees only.{% else %}Add employees, edit their details and reset passwords.{% endif %} Deactivated accounts cannot sign in; their history stays.</p></div><span id="status" class="badge" aria-live="polite"></span></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<section class="panel" aria-labelledby="new-account-title">
+<h2 id="new-account-title">Add account</h2>
+<form id="account-form" class="config-form account-form" novalidate>
+<div><label for="acc-first">First name</label><input id="acc-first" maxlength="60" required autocomplete="off"></div>
+<div><label for="acc-last">Last name</label><input id="acc-last" maxlength="60" required autocomplete="off"></div>
+<div><label for="acc-username">Username</label><input id="acc-username" maxlength="30" required autocomplete="off" aria-describedby="acc-username-help"><small id="acc-username-help" class="muted">3–30 letters, numbers, dots, dashes or underscores.</small></div>
+<div><label for="acc-password">First password</label><input id="acc-password" type="password" minlength="10" required autocomplete="new-password" aria-describedby="acc-password-help"><small id="acc-password-help" class="muted">At least 10 characters.</small></div>
+<div id="acc-role-field" hidden><label for="acc-role">Role</label><select id="acc-role"><option value="Employee">Employee</option><option value="Manager">Manager</option></select></div>
+<button type="submit" class="primary">Create account</button>
+</form>
+</section>
+<section class="panel" aria-labelledby="account-list-title">
+<h2 id="account-list-title">All accounts</h2>
+<div id="account-list" class="employee-list" aria-busy="true"></div>
+</section>
+</div><script src="{% static 'accounts.js' %}?v=accounts-2" defer></script>
+{% endblock %}

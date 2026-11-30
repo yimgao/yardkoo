@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% load static %}{% block content %}
+<div id="app" data-week="{{ initial_week }}" data-manager="{{ manager|yesno:'true,false' }}" data-zone="{{ zone }}" data-week-start="{{ week_start }}">
+<header class="page-heading"><div><p class="eyebrow">A clear view of the week</p><h1>{% if manager %}Schedule{% else %}My schedule{% endif %}</h1></div><span id="status" class="badge" aria-live="polite"></span></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<section class="week-toolbar" aria-label="Week and actions"><div class="week-picker"><button id="previous" aria-label="Previous week">‹</button><div><label for="week">Choose a date in the week</label><input type="date" id="week" value="{{ initial_week }}" required></div><button id="next" aria-label="Next week">›</button></div><div class="actions"><button id="reload">Reload latest</button>{% if manager %}<button id="save">Save draft</button><button id="check" class="primary">Review &amp; publish</button>{% endif %}</div></section>
+<div class="week-summary"><h2 id="range"></h2><p id="summary" class="muted"></p></div>
+<section id="schedule-view" aria-label="Schedule" aria-busy="true"></section>
+<p id="grid-hint" class="grid-hint" aria-live="polite" hidden></p>
+<p id="published-info" class="muted"></p>
+{% if manager %}
+<section class="panel templates-panel" id="templates-panel">
+<div class="templates-block"><h2>Shift templates</h2><p id="shift-template-config-note" class="muted"></p><div id="shift-type-chips" class="chip-row"></div><div id="shift-templates" class="chip-row"></div><form id="shift-template-form" class="inline-form"><input id="shift-template-name" maxlength="80" placeholder="Template name" aria-label="Template name"><input id="shift-template-start" type="time" aria-label="Start"><input id="shift-template-end" type="time" aria-label="End"><button type="submit">Save shift template</button></form></div>
+<div class="templates-block"><h2>Week templates</h2><form id="week-template-form" class="inline-form"><input id="week-template-name" maxlength="80" placeholder="Template name" aria-label="Template name"><button type="submit">Save this week as a template</button></form><div id="week-templates" class="week-template-list"></div></div>
+</section>
+{% endif %}
+{% if manager %}<details id="audit-panel"><summary>Activity log</summary><div id="audit"></div></details>
+<dialog id="review" aria-labelledby="review-title"><h2 id="review-title">Confirm schedule publication</h2><p id="review-week"></p><p class="muted">Employees will immediately see their own shifts; this week then locks.</p><div id="review-rows"></div><div id="review-error" class="notice error" role="alert" hidden></div><div class="dialog-actions"><button id="cancel">Back to draft</button><button class="primary" id="publish">Confirm publication</button></div></dialog>
+<dialog id="week-preview" aria-labelledby="week-preview-title"><h2 id="week-preview-title">Apply week template</h2><p id="week-preview-meta" class="muted"></p><div id="week-preview-body"></div><div id="week-preview-error" class="notice error" role="alert" hidden></div><div class="dialog-actions"><button id="week-preview-cancel">Cancel</button><button id="week-preview-reload">Reload preview</button><button class="primary" id="week-preview-apply">Apply template</button></div></dialog>
+<div id="cell-menu" class="cell-menu" role="menu" hidden></div>{% endif %}
+{% if manager %}<section id="availability-panel" class="panel availability-panel" aria-labelledby="availability-title">
+<h2 id="availability-title">Employee availability</h2>
+<div id="availability-notice" class="notice" role="status" hidden></div>
+<p class="muted">Click a name for that person's whole week, or a cell or shift for the day's detail. Days without times count as not available to work. Everyone at once lives on the Availability page.</p>
+<p id="availability-reference" aria-live="polite"></p>
+</section>
+<dialog id="employee-week" aria-labelledby="employee-week-title"><h2 id="employee-week-title"></h2><div id="employee-week-body" class="employee-week-body"></div><div class="dialog-actions"><button id="employee-week-close" type="button">Close</button></div></dialog>{% endif %}
+</div><script src="{% static 'app.js' %}?v=board-2" defer></script><script src="{% static 'week-calendar.js' %}?v=board-1" defer></script>{% endblock %}

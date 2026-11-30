@@ -1,0 +1,7 @@
+{% extends 'base.html' %}{% load static %}{% block content %}
+<div id="reviews-app" data-readonly="{% if user.role == 'Owner' %}true{% else %}false{% endif %}">
+<header class="page-heading"><div><p class="eyebrow">Evidence, standard and decision together</p><h1>Reviews</h1><p class="muted">{% if user.role == 'Owner' %}A read-only view of store-wide submissions. Direct owner review is pending policy.{% else %}Approvals are visible to employees. A return requires a reason; a redo creates a new version.{% endif %}</p></div><span id="status" class="badge" aria-live="polite"></span></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<div class="week-toolbar"><div class="actions"><button id="reload">Reload submissions</button></div></div>
+<div id="review-list" class="review-list" aria-busy="true"></div>
+</div><script src="{% static 'reviews.js' %}" defer></script>{% endblock %}

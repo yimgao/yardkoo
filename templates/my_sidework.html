@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% load static %}{% block content %}
+<div id="my-sidework-app">
+<header class="page-heading"><div><p class="eyebrow">Your tasks, day by day</p><h1>My checklists</h1><p class="muted">Read the standard first, then add a photo and a note. Checklists appear only for days you are scheduled to work and after a manager assigns the task to you.</p></div><span id="status" class="badge" aria-live="polite"></span></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<div class="week-toolbar"><div class="week-picker"><div><label for="day">Filter by date (optional)</label><input type="date" id="day"></div></div><div class="actions"><button id="reload">Reload latest</button><button id="clear-day">Show all</button></div></div>
+<section id="progress" class="checklist-progress" hidden><div class="checklist-progress-top"><span id="progress-count"></span></div><div id="progress-track" class="progress-track" role="progressbar" aria-label="Checklist progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-fill" class="progress-fill"></div></div></section>
+<div id="task-list" class="task-list" aria-busy="true"></div>
+</div><script src="{% static 'my-sidework.js' %}?v=five-1" defer></script>{% endblock %}

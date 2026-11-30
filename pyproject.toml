@@ -1,0 +1,12 @@
+[project]
+name = "yardkoo"
+version = "0.1.0"
+description = "Independent Yardkoo schedule slice"
+requires-python = ">=3.12"
+dependencies = [
+    "Django>=5.2,<5.3",
+    "pillow>=13.0.0",
+]
+
+[dependency-groups]
+dev = ["playwright>=1.50,<2"]

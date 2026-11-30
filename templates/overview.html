@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% load static %}{% block content %}
+<div id="overview-app">
+<header class="page-heading"><div><p class="eyebrow">Needs attention, scheduled hours and key activity</p><h1>Overview</h1><p class="muted">Everything here is read-only; the only write is sending an in-app reminder to a chosen manager. The time zone is a development setting; real store settings are pending.</p></div><span id="status" class="badge" aria-live="polite"></span></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<section class="panel"><div class="week-toolbar"><div class="week-picker"><div><label for="from">From</label><input type="date" id="from" required></div><div><label for="to">To (inclusive)</label><input type="date" id="to" required></div></div><div class="actions"><button id="apply">Apply range</button><button id="reset">This week</button></div></div><div id="range-note" class="muted" aria-live="polite"></div></section>
+<section class="panel" id="operations-panel"><h2>Operations summary</h2><p class="muted">Source: system summary · read-only. Generated from verifiable records in the range; counts and dates only, never reasons, performance or attendance.</p><div id="operations" aria-busy="true"></div></section>
+<section class="panel"><h2>Needs attention</h2><p class="muted">Derived from current checklist state: unassigned, failed runs, pending reviews and returned redos. Links only open pages you may view.</p><div id="todo" class="todo-list" aria-busy="true"></div></section>
+<section class="panel"><h2>Scheduled hours</h2><p class="muted">Sums published shifts only, using store-local start/end minutes inside the range; drafts are excluded. This is not payroll; Payroll has its own spec.</p><div id="hours" class="hours-list" aria-busy="true"></div></section>
+<section class="panel"><h2>Activity log</h2><p class="muted">Who did what, in plain English, for the dates above. Choose a person to see only their actions. Missing history is never fabricated.</p><div id="audit-people" class="people-list" aria-label="Activity by person"></div>
+<div class="audit-filters"><div><label for="audit-actor">Actor</label><select id="audit-actor"><option value="">All actors</option></select></div><div><label for="audit-action">Action</label><select id="audit-action"><option value="">All actions</option></select></div><div class="actions"><button id="audit-apply">Apply filters</button></div></div>
+<div id="audit-list" class="audit-list" aria-busy="true"></div>
+<div class="pager"><button id="audit-prev">Previous</button><span id="audit-page" class="muted" aria-live="polite"></span><button id="audit-next">Next</button></div>
+</section>
+</div>
+<script src="{% static 'overview.js' %}?v=activity-1" defer></script>
+{% endblock %}

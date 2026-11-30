@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% load static %}{% block content %}
+<div id="app" data-manager="true" data-week-calendar="true" data-week="{{ initial_week }}" data-week-start="{{ week_start }}">
+<header class="page-heading"><div><p class="eyebrow">Who can work, at a glance</p><h1>Availability</h1><p class="muted">Everyone's provided times for the week. Days without times count as not available to work. Click a name for one person's whole week.</p></div><span id="status" class="badge" aria-live="polite"></span></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<section class="week-toolbar" aria-label="Week and actions"><div class="week-picker"><button id="previous" aria-label="Previous week">‹</button><div><label for="week">Choose a date in the week</label><input type="date" id="week" value="{{ initial_week }}" required></div><button id="next" aria-label="Next week">›</button></div><div class="actions"><button id="reload">Reload latest</button></div></section>
+<div class="week-summary"><h2 id="range"></h2><p id="summary" class="muted"></p></div>
+<div id="availability-board" class="avail-board" aria-busy="true"></div>
+</div>
+<dialog id="employee-week" aria-labelledby="employee-week-title"><h2 id="employee-week-title"></h2><div id="employee-week-body" class="employee-week-body"></div><div class="dialog-actions"><button id="employee-week-close" type="button">Close</button></div></dialog>
+<script src="{% static 'week-calendar.js' %}?v=lock-1" defer></script>
+<script src="{% static 'availability-board.js' %}?v=lock-1" defer></script>
+{% endblock %}

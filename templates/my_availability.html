@@ -1,0 +1,10 @@
+{% extends 'base.html' %}{% load static %}{% block content %}
+<div id="app" data-manager="false">
+<header class="page-heading"><div><p class="eyebrow">Planning only</p><h1>My availability</h1></div><span id="status" class="badge" aria-live="polite"></span></header>
+<section id="availability-panel" class="panel availability-panel" aria-labelledby="availability-title">
+<h2 id="availability-title">Next week availability <span id="availability-range" class="muted"></span></h2>
+<div id="availability-notice" class="notice" role="status" hidden></div>
+<p class="muted">For planning only; this never creates shifts. Days without times count as not available to work.</p>
+<form id="availability-form" novalidate><div id="availability-days" class="avail-week" role="group" aria-label="Days of next week"></div><div id="availability-editor" class="avail-editor"></div><div class="availability-actions"><span id="availability-status" class="muted"></span><button id="availability-save" class="primary" type="submit" disabled>Save availability</button><button id="availability-reload" type="button">Reload latest</button></div></form>
+</section>
+</div><script src="{% static 'availability.js' %}?v=lock-1" defer></script>{% endblock %}
