@@ -11,7 +11,7 @@ if not os.environ.get("DJANGO_SECRET_KEY") and not key_path.exists():
     except FileExistsError: pass
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or key_path.read_text()
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
-ALLOWED_HOSTS = [host for host in
+ALLOWED_HOSTS = [host.strip() for host in
                  os.environ.get("YARDKOO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver").split(",")
                  if host.strip()]
 INSTALLED_APPS = ["django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions", "django.contrib.staticfiles", "schedule"]

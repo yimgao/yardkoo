@@ -10,7 +10,8 @@
 uv sync --locked
 uv run python manage.py migrate
 uv run python manage.py seed_demo
-uv run python manage.py runserver 127.0.0.1:8765 --noreload
+# YARDKOO_SERVE_STATIC=1 让本地开发服务器继续托管静态文件（生产由反向代理负责）。
+YARDKOO_SERVE_STATIC=1 uv run python manage.py runserver 127.0.0.1:8765 --noreload
 ```
 
 访问 http://127.0.0.1:8765/login/ 。若该端口已有本项目服务，无需重复启动。若当前 shell 的 PATH 中没有 `uv`，可用项目内的 `.venv/bin/python` 执行下文同等命令。
@@ -34,7 +35,7 @@ Availability 已按 specs/02-availability.md 实现（2026-11-29 政策更新）
 
 Sidework 已按 specs/03-sidework.md 实现：经理配置 Section/Opening/Midshift/Closing 模板与文字标准、参考图、证据要求，按营业日期明确启用；班表发布成功后按已发布班次生成一次分配并保存，重复发布/刷新/重试幂等补齐，不覆盖经理调整或员工提交；人手不足留下待处理项供手动分配；员工手机上传照片/备注提交，经理同屏查看标准、照片与备注并审核通过或附理由退回，员工可看到结果并重做。已提交任务的改派本期锁定；Owner 与经理同等拥有 Sidework 配置、分配、改派与审核权限（2026-11-28 起，见 schedule/sidework.py manager_actor 与回归测试）；每人 Section 上限、正式营业时段与照片留存策略待确认。AI 预筛、Payroll、账户管理、取消及停用工作流留待独立规格。
 
-Owner Overview 已按 specs/04-owner-overview.md 实现：Owner 登录默认进入 Overview，按日期范围显示 Sidework 待分配、分配失败、待审核与退回待重做，每项可打开 Owner 有权查看的记录页；按员工汇总已发布班次的「排定工时」及构成明细（草稿不计入，非薪酬口径）；复用既有审计按日期/人员/动作筛选并分页，缺失历史不补造；Owner 可向选定经理发送站内提醒并关联原事项（同经理同事项唯一，重复提交不产生重复提醒），经理登录后查看、打开原记录并标记已读；已读仅代表看过，提醒不改变任何业务状态。邮件/短信、AI 自动提醒、已读后再次提醒、审计留存策略与 Owner 直接审核/改派待决定。
+Owner Overview 已按 specs/04-owner-overview.md 实现：Owner 登录默认进入 Overview，按日期范围显示 Sidework 待分配、分配失败、待审核与退回待重做，每项可打开 Owner 有权查看的记录页；按员工汇总已发布班次的「排定工时」及构成明细（草稿不计入，非薪酬口径）；复用既有审计按日期/人员/动作筛选并分页，缺失历史不补造；Owner 可向选定经理发送站内提醒并关联原事项（同经理同事项唯一，重复提交不产生重复提醒），经理登录后查看、打开原记录并标记已读；已读仅代表看过，提醒不改变任何业务状态。邮件/短信、AI 自动提醒、已读后再次提醒与审计留存策略待决定（Owner 直接审核/改派已实现，见 Sidework 一节）。
 
 运营摘要已按 specs/06-operations-summary.md 实现：Overview 顶部新增「运营摘要」，来源标注「系统摘要 · 只读」，复用页面日期范围、时区与统计口径；总结四类待办数量、已发布班次排定工时合计与构成、时段内可追溯关键操作总数及主要人工动作（发布/员工提交/审核/提醒）计数。总数基于完整授权查询（不受待办每类 100 条、审计每页 50 条的显示上限影响）；草稿不计入；仅呈现数量与日期，不推断原因、绩效或出勤，不点名员工；空范围显示明确空态。每条可打开对应待办分组、工时面板或按日期与动作筛选的操作记录（URL 参数 from/to/action）；服务端 Owner-only。Availability 纳入摘要、动作清单扩展与真实 AI 摘要待另立规格。
 
@@ -46,7 +47,7 @@ Sidework 照片预筛已按 specs/05-ai-photo-prescreen.md 实现：员工提交
 
 ```sh
 # 本地演示显式开启（例如 8765）：
-YARDKOO_PHOTO_PRESCREEN=1 uv run python manage.py runserver 127.0.0.1:8765 --noreload
+YARDKOO_PHOTO_PRESCREEN=1 YARDKOO_SERVE_STATIC=1 uv run python manage.py runserver 127.0.0.1:8765 --noreload
 # 处理待处理任务，可重复执行：
 uv run python manage.py prescreen_pending
 ```
@@ -73,7 +74,7 @@ uv run playwright install chromium
 YARDKOO_DB=data/ui-test.sqlite3 uv run python manage.py migrate
 YARDKOO_DB=data/ui-test.sqlite3 uv run python manage.py seed_demo
 # 预筛验收需要显式开启开关（与脚本运行时保持一致）：
-YARDKOO_DB=data/ui-test.sqlite3 YARDKOO_PHOTO_PRESCREEN=1 uv run python manage.py runserver 127.0.0.1:8766 --noreload
+YARDKOO_DB=data/ui-test.sqlite3 YARDKOO_PHOTO_PRESCREEN=1 YARDKOO_SERVE_STATIC=1 uv run python manage.py runserver 127.0.0.1:8766 --noreload
 # 另一个终端，在同一目录：
 uv run python scripts/ui_verify.py
 uv run python scripts/availability_ui_verify.py

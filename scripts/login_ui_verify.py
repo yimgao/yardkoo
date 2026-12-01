@@ -139,6 +139,40 @@ with sync_playwright() as p:
     record('iPad portrait viewport renders without horizontal overflow (viewport simulation only)')
     tctx.close()
 
+    # Login throttle: ten failures for one throwaway identity lock the form
+    # out with 429 and a dedicated message; fields stay flagged. A unique
+    # username per run keeps the in-process counter clean for other suites.
+    import uuid as _uuid
+    throttle_user = f'throttle-{_uuid.uuid4().hex[:8]}'
+    tctx = browser.new_context(viewport={'width': 1440, 'height': 900})
+    tpage = tctx.new_page()
+    tpage.on('pageerror', lambda e: js_errors.append(str(e)))
+    tpage.goto(BASE + '/login/')
+    captured = []
+
+    def _capture_login_response(response):
+        if '/login/' in response.url:
+            captured.append(response.status)
+
+    tpage.on('response', _capture_login_response)
+    for _ in range(10):
+        tpage.locator('#username').fill(throttle_user)
+        tpage.locator('#password').fill('wrong-password-for-test')
+        tpage.get_by_role('button', name='Sign in').click()
+        tpage.wait_for_load_state()
+    # The re-rendered form is empty: refill before the attempt that must trip.
+    tpage.locator('#username').fill(throttle_user)
+    tpage.locator('#password').fill('wrong-password-for-test')
+    tpage.get_by_role('button', name='Sign in').click()
+    tpage.wait_for_load_state()
+    assert captured and captured[-1] == 429, captured[-3:]
+    expect(tpage.locator('#login-error')).to_contain_text('Too many attempts')
+    assert tpage.locator('#username').get_attribute('aria-invalid') == 'true'
+    assert tpage.locator('#password').get_attribute('aria-invalid') == 'true'
+    shot(tpage, 'login-desktop-throttled.png', full=False)
+    tctx.close()
+    record('Ten failures lock the form out with 429, a clear message and flagged fields')
+
     assert not js_errors, js_errors
     record('No JavaScript page errors on the login page across all checks')
     browser.close()
