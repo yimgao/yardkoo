@@ -61,9 +61,14 @@ with sync_playwright() as p:
     assert d.locator('#username').get_attribute('name') == 'username'
     assert d.locator('#password').get_attribute('name') == 'password'
     record('Autofill attributes (autocomplete username/current-password, names) are preserved')
-    assert d.locator('.login-panel').is_visible() and not d.locator('.login-mobile-brand').is_visible()
+    assert d.locator('.login-head').is_visible() and d.locator('.login-card').is_visible()
+    assert d.locator('.login-panel, .login-mobile-brand').count() == 0
+    assert d.locator('.login-badge').inner_text() == 'Y'
+    assert d.locator('.login-head-sub').inner_text() == 'Store Operations'
+    card = d.locator('.login-card').bounding_box()
+    assert abs((card['x'] + card['width'] / 2) - 720) < 24, card  # centered in the 1440 viewport
     assert no_overflow(d)
-    record('Desktop shows the split panel and hides the mobile header')
+    record('Desktop shows the centered brand head and card (no split panel)')
     assert 'PIN' not in d.content() and 'pin' not in d.locator('main').text_content().lower()
     record('No PIN quick-login UI is shown (no such flow exists in the codebase)')
     shot(d, 'login-desktop-en.png')
@@ -73,11 +78,32 @@ with sync_playwright() as p:
     d.keyboard.press('Tab')
     assert d.evaluate("document.activeElement.id") == 'password'
     d.keyboard.press('Tab')
-    assert d.evaluate("document.activeElement.textContent.trim()") .startswith('Sign in')
+    assert d.evaluate("document.activeElement.id") == 'password-toggle'
+    assert d.locator('#password-toggle').get_attribute('aria-label') == 'Show password'
+    d.keyboard.press('Tab')
+    assert d.evaluate("document.activeElement.textContent.trim()").startswith('Sign in')
     d.locator('#password').focus()
     outline = d.evaluate("getComputedStyle(document.activeElement).outlineStyle")
     assert outline != 'none', outline
-    record('Keyboard tab order is username, password, sign-in with a visible focus outline')
+    record('Keyboard tab order is username, password, toggle, sign-in with a visible focus outline')
+
+    # Password visibility toggle: text flips, type flips, labels stay accurate.
+    d.locator('#password').fill('wrong-password-for-test')
+    d.locator('#password-toggle').click()
+    assert d.locator('#password').get_attribute('type') == 'text'
+    assert d.locator('#password-toggle').inner_text() == 'Hide'
+    assert d.locator('#password-toggle').get_attribute('aria-label') == 'Hide password'
+    assert d.locator('#password-toggle').get_attribute('aria-pressed') == 'true'
+    d.locator('#password-toggle').click()
+    assert d.locator('#password').get_attribute('type') == 'password'
+    assert d.locator('#password-toggle').get_attribute('aria-pressed') == 'false'
+    record('Password show/hide toggle flips the input type with accurate labels')
+
+    # The autofill fix must survive in the stylesheet: Chrome's blue wash is
+    # replaced by the warm palette.
+    css = d.evaluate("async () => (await (await fetch('/static/app.css?v=login-9')).text())")
+    assert 'input:-webkit-autofill' in css and '#FAFBF9' in css
+    record('Autofill override keeps the warm palette in the stylesheet')
 
     # Wrong password: generic error next to the password field, fields flagged.
     d.locator('#username').fill('alex.demo')
@@ -112,13 +138,14 @@ with sync_playwright() as p:
     m.on('pageerror', lambda e: js_errors.append(str(e)))
     m.goto(BASE + '/login/')
     expect(m.locator('#username')).to_be_visible()
-    assert m.locator('.login-mobile-brand').is_visible() and not m.locator('.login-panel').is_visible()
+    assert m.locator('.login-head').is_visible() and m.locator('.login-card').is_visible()
+    assert m.locator('.login-panel, .login-mobile-brand').count() == 0
     assert no_overflow(m)
     button = m.get_by_role('button', name='Sign in').bounding_box()
     note = m.locator('.login-note').bounding_box()
     assert button['y'] + button['height'] <= 844, button
     assert note['y'] + note['height'] <= 844, note
-    record('Mobile 390x844: brand header plus the complete form, button and note visible without scrolling')
+    record('Mobile 390x844: brand head plus the complete form, button and note visible without scrolling')
     shot(m, 'login-mobile-first-screen-en.png', full=False)
     shot(m, 'login-mobile-en.png', full=True)
     # Mobile sign-in with the same form.

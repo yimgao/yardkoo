@@ -25,6 +25,19 @@
 - 未做：员工首次登录后强制改密码（当前没有改密码页面）；重设他人密码；编辑姓名；Owner/Manager 账户的管理。
 - 验证：后端 133 项通过（新增 8 项账户测试）；浏览器流程：经理新增员工 → 新员工登录成功 → 停用后登录被拒绝 → 重新启用恢复。截图已生成，未做人工复核（布局已修正表单对齐）。
 
+## 2026-12-02 · 登录页改版（方案 A：居中单栏）
+
+- 布局：去掉左侧深绿分栏，全页居中单栏（桌面/手机统一）；背景米白 `#F6F4EE` + 顶部柔和墨绿/暖金径向微光；卡片上方品牌头（深绿圆角徽标「Y」+ Yardkoo 字标 + `Store Operations`）。
+- 卡片：`max-width 420px`、白色、圆角 18px、浅边框 `rgba(32,42,36,.08)`、双层柔和阴影；标题保留 Welcome back，副标题改为 `Sign in to view your schedule and checklists.`
+- 输入：边框 `#D4DBD0`、圆角 10px、高 46px；`:focus` 墨绿边框 + `0 0 0 3px rgba(47,82,40,.14)` 光晕（全局 `:focus-visible` 描边保留，不覆盖）。
+- **自动填充修复**：`input:-webkit-autofill`（含 hover/focus）用 `box-shadow 0 0 0 1000px #FAFBF9 inset` + `-webkit-text-fill-color:#202A24` 覆盖 Chrome 浅蓝底。
+- Password 显隐：新增 `static/login.js`（纯展示逻辑）——`#password-toggle` 文本按钮（Show/Hide），`aria-label`/`aria-pressed` 随状态切换；键盘可达（Tab 序 username → password → toggle → Sign in）。
+- 底部文案：生产显示 `Need an account or password reset? Ask your manager.`；仅 `DEBUG` 时保留 Local demonstration 标注（视图传 `demo=settings.DEBUG`）。
+- 认证、CSRF、限流、字段名与 DOM id（username/password/login-error）完全未动；`aria-invalid` 条件沿用 `error or throttled`。
+- 修复：`.login-main` 需显式重置全局 `main` 的侧栏左边距，否则卡片偏右 116px。
+- 版本：`app.css`/`login.js` → `login-9`（base.html 与 login.html 同步）。
+- 验证：后端 170 项通过；`login_ui_verify.py` 14 组通过（新增密码显隐交互、样式表含 autofill 覆盖两条；桌面断言卡片居中、手机断言统一品牌头）。截图 `test-results/login/login-*-login9.png` 未做人工视觉复核，待评审。
+
 ## 2026-12-02 · 部署准备包（VPS + Caddy + gunicorn 单 worker）
 
 - 决定：单台美东 VPS（Ubuntu + Caddy 自动 HTTPS + systemd + cron）；时区 America/New_York；周起始默认周一（上线前最后确认一次）；域名为占位，手册用 `ops.example.com`。

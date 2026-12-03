@@ -61,8 +61,8 @@ def login_page(request):
             key=_failure_key(request, username)
             cache.set(key, (cache.get(key, 0) or 0) + 1, settings.LOGIN_FAILURE_WINDOW)
     if throttled:
-        return render(request,"login.html",{"error":False,"throttled":True},status=429)
-    return render(request,"login.html",{"error":error})
+        return render(request,"login.html",{"error":False,"throttled":True,"demo":settings.DEBUG},status=429)
+    return render(request,"login.html",{"error":error,"demo":settings.DEBUG})
 
 @require_POST
 def logout_page(request):
