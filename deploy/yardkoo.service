@@ -1,0 +1,24 @@
+# Yardkoo app server — install as /etc/systemd/system/yardkoo.service,
+# then: sudo systemctl daemon-reload && sudo systemctl enable --now yardkoo
+
+[Unit]
+Description=Yardkoo (Django + gunicorn)
+After=network.target
+
+[Service]
+Type=notify
+User=yardkoo
+Group=yardkoo
+WorkingDirectory=/opt/yardkoo
+EnvironmentFile=/opt/yardkoo/deploy/env
+# Single worker + threads: the login-throttle cache is per process, and one
+# SQLite writer avoids lock contention. Four threads cover a single store.
+ExecStart=/opt/yardkoo/.venv/bin/gunicorn yardkoo.wsgi:application \
+    --workers 1 --threads 4 \
+    --bind 127.0.0.1:8000 \
+    --access-logfile - --error-logfile -
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

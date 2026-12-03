@@ -1,0 +1,8 @@
+# Install with: crontab -e (as the yardkoo user or root, matching file paths)
+# Times are server-local; pick quiet hours after close.
+
+# Daily backup at 03:30 with the app still running (hot backup).
+30 3 * * * YARDKOO_BACKUP_REMOTE=r2:yardkoo-backups /opt/yardkoo/deploy/backup.sh >> /var/log/yardkoo-backup.log 2>&1
+
+# Purge expired evidence photos at 04:15 (retention from deploy/env).
+15 4 * * * cd /opt/yardkoo && set -a && . deploy/env && set +a && .venv/bin/python manage.py purge_photos >> /var/log/yardkoo-purge.log 2>&1

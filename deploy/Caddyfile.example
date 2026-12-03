@@ -1,0 +1,21 @@
+# Install as /etc/caddy/Caddyfile (replace ops.example.com with the real
+# domain). Caddy obtains and renews the HTTPS certificate automatically.
+
+ops.example.com {
+	# Hardening basics.
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-X-Frame-Options
+	}
+	# Static files straight from disk; Django never handles them in production.
+	handle /static/* {
+		root * /opt/yardkoo
+		file_server
+	}
+	# Everything else — including authenticated photo routes — goes to gunicorn.
+	handle {
+		reverse_proxy 127.0.0.1:8000
+	}
+}

@@ -5,6 +5,7 @@ description = "Independent Yardkoo schedule slice"
 requires-python = ">=3.12"
 dependencies = [
     "Django>=5.2,<5.3",
+    "gunicorn>=27.0.1",
     "pillow>=13.0.0",
 ]
 

@@ -25,6 +25,16 @@
 - 未做：员工首次登录后强制改密码（当前没有改密码页面）；重设他人密码；编辑姓名；Owner/Manager 账户的管理。
 - 验证：后端 133 项通过（新增 8 项账户测试）；浏览器流程：经理新增员工 → 新员工登录成功 → 停用后登录被拒绝 → 重新启用恢复。截图已生成，未做人工复核（布局已修正表单对齐）。
 
+## 2026-12-02 · 部署准备包（VPS + Caddy + gunicorn 单 worker）
+
+- 决定：单台美东 VPS（Ubuntu + Caddy 自动 HTTPS + systemd + cron）；时区 America/New_York；周起始默认周一（上线前最后确认一次）；域名为占位，手册用 `ops.example.com`。
+- 新增 `deploy/`：`env.example`（全部生产环境变量与注释）、`yardkoo.service`（gunicorn **--workers 1 --threads 4**，绑定 127.0.0.1:8000，EnvironmentFile 注入环境）、`Caddyfile.example`（自动 HTTPS，/static/* 直读磁盘，其余全部反代；data/ 永不暴露）、`backup.sh`（SQLite **热备份** `sqlite3 .backup`（无 sqlite3 时回退 Python backup API）+ `data/media` + 本地滚动 14 天 + 可选 rclone 异地副本，含 integrity_check 日志）、`cron.example`（每日 03:30 备份、04:15 purge_photos）。
+- 新增 `docs/DEPLOY.md`：从服务器加固到恢复演练与 10 条冒烟清单的完整手册；明确单 worker 原因（进程内登录限流 + SQLite 单写者）。
+- 新增 `manage.py bootstrap_owner`：生产空库创建首个 Owner（提示输两遍密码或 `--password-stdin`；审计记录为 System/bootstrap，密码不落日志）。**不运行 seed_demo，生产无演示账号。**
+- 依赖新增 `gunicorn==27.0.1`。
+- 备份脚本已在运行中的演示库实测：`integrity_check` ok、逐表行数与在用库一致、media 完整入档（4.8 MB 快照）。
+- 后端 170 项通过（新增 bootstrap_owner 2 项：可登录+审计、重复/弱密码/非法用户名拒绝）。
+
 ## 2026-12-01 · 评审收尾（README 启动命令、ALLOWED_HOSTS、限流可达性）
 
 - 评审发现三处收尾问题，已修复：

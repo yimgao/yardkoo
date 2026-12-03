@@ -180,3 +180,46 @@ class EmployeeAccountTests(TestCase):
         self.post(self.owner, {"action": "set_active", "id": manager.pk, "active": False})
         self.assertEqual(self.post(self.manager, {"action": "delete", "id": manager.pk}).json()["error"], "not_found")
         self.assertEqual(self.post(self.owner, {"action": "delete", "id": manager.pk}).status_code, 200)
+
+
+class BootstrapOwnerTests(TestCase):
+    """The first production account comes from the command line, not the UI."""
+
+    def run_command(self, username="first.owner", password="long-bootstrap-pass"):
+        from unittest.mock import patch
+        from django.core.management import call_command
+        import io
+        buffer = io.StringIO()
+        with patch("sys.stdin", io.StringIO(password + "\n")):
+            call_command("bootstrap_owner", "--username", username,
+                         "--first-name", "Morgan", "--last-name", "Chen",
+                         "--password-stdin", stdout=buffer)
+        return buffer.getvalue()
+
+    def test_creates_a_sign_in_capable_owner_with_a_system_audit_row(self):
+        out = self.run_command()
+        self.assertIn("Created owner", out)
+        owner = Account.objects.get(username="first.owner")
+        self.assertEqual(owner.role, "Owner")
+        self.assertTrue(self.client.login(username="first.owner", password="long-bootstrap-pass"))
+        record = Audit.objects.get(action="account_create", result="bootstrap")
+        self.assertEqual(record.details, {"username": "first.owner"})
+
+    def test_rejects_duplicates_weak_passwords_and_bad_usernames(self):
+        import io
+        from unittest.mock import patch
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        self.run_command()
+        def failing_call(username, password):
+            with patch("sys.stdin", io.StringIO(password + "\n")):
+                call_command("bootstrap_owner", "--username", username,
+                             "--first-name", "M", "--last-name", "C", "--password-stdin")
+        with self.assertRaises(CommandError):
+            failing_call("FIRST.OWNER", "long-bootstrap-pass")
+        with self.assertRaises(CommandError):
+            failing_call("second.owner", "short")
+        with self.assertRaises(CommandError):
+            failing_call("bad name!", "long-bootstrap-pass")
+        self.assertEqual(Account.objects.filter(username__startswith="").count(),
+                         Account.objects.filter(role="Owner", username="first.owner").count())

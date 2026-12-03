@@ -89,7 +89,7 @@ uv run python scripts/ux_ui_verify.py
 实际结果：124 项后端测试通过（排班 31 + Availability 37 + Sidework 21 + Overview 15 + 预筛 13 + 排班规划 7）；第一阶段 16 组 Chromium 回归通过，33 张截图，详情 test-results/ui-results.json；Availability 13 组浏览器验收通过，15 张截图，详情 test-results/availability/results.json；Sidework 13 组浏览器验收通过，9 张截图，详情 test-results/sidework/results.json；Overview 14 组浏览器验收通过，9 张截图，详情 test-results/overview/results.json；照片预筛开启路径 11 组/7 张截图、默认关闭路径 1 组/1 张截图（test-results/prescreen/results.json 记录 mode）；排班体验升级 14 组浏览器验收通过、8 张改后截图与 4 张改前对照（test-results/phase7/results.json 与 test-results/phase7/before/）。七套均无 JavaScript 页面错误。并发发布测试使用独立连接和显式锁重试，不代表 HTTP 层自动重试保证。
 具体证据、文档差异、未验证项见 context/current-state.md。
 
-仅本地开发服务，未部署。生产 HTTPS、登录限流、安全 Cookie、备份恢复、性能容量和真实 Safari 验收均需上线前独立完成。
+生产部署见 [docs/DEPLOY.md](docs/DEPLOY.md)（Ubuntu VPS + gunicorn 单 worker 4 线程 + Caddy 自动 HTTPS + 每日 SQLite 热备份 cron；`deploy/` 含 systemd/Caddy/备份/env 样例，首个 Owner 用 `bootstrap_owner` 命令创建）。登录限流与安全 Cookie 开关已实现在 settings；真实 Safari 验收在上线当天按手册冒烟清单执行。
 
 登录页（仅视觉与错误位置调整，认证逻辑不变）：演示账号不再出现在表单中，凭据仅见 README/脚本。PIN 快捷登录在代码中不存在，未实现。品牌 Logo 与门店/菜品照片尚未提供，预期路径见 context/current-state.md。
 
